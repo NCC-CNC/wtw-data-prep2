@@ -44,7 +44,7 @@ time. From the repo root, run:
 testthat::test_dir("tests/testthat")
 ```
 
-They need constechr 0.4.0 or later, and `openxlsx` for the `04_metadata.R` tests (skipped
+They need constechr 0.4.1 or later, and `openxlsx` for the `04_metadata.R` tests (skipped
 without it).
 
 #### ArcGIS toolbox Python environment
