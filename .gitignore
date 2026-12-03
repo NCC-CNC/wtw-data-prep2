@@ -1,4 +1,7 @@
 .Rproj.user
+*.Rproj
+.Rprofile
+renv/
 .Rhistory
 .RData
 .Ruserdata

@@ -1,6 +1,7 @@
 #' Setup WTW Project
 #' 
-#' Installs any missing R packages required by the WTW project, reads in
+#' Installs any missing R packages required by the WTW project, including
+#' constechr from GitHub (https://github.com/NCC-CNC/constechr), reads in
 #' `setup.toml`, and stores user-specific paths and configuration settings
 #' in memory.
 #'
@@ -15,7 +16,6 @@ setup <- function() {
   required_pkgs <- c(
     "assertthat",
     "data.table",
-    "gdalUtilities",
     "dplyr",
     "glue",
     "prioritizr",
@@ -40,7 +40,24 @@ setup <- function() {
       message(sprintf("Installing %s...", pkg))
       install.packages(pkg, repos = "https://cloud.r-project.org")
     }
-  }  
+  }
+
+  # Install the constechr release the pipeline is tested with if it's missing
+  # or older (keep the tag and version here in step with DESCRIPTION).
+  # Check its version without loading it, and unload it before installing:
+  # reinstalling a loaded package corrupts it for the rest of the R session
+  constechr_ok <- tryCatch(
+    utils::packageVersion("constechr") >= "0.4.1",
+    error = function(e) FALSE
+  )
+  if (!constechr_ok) {
+    if ("constechr" %in% loadedNamespaces()) unloadNamespace("constechr")
+    if (!requireNamespace("remotes", quietly = TRUE)) {
+      install.packages("remotes", repos = "https://cloud.r-project.org")
+    }
+    message("Installing constechr...")
+    remotes::install_github("NCC-CNC/constechr@v0.4.1", upgrade = "never")
+  }
 
   # Read-in toml and return configs
   toml <- "setup.toml"

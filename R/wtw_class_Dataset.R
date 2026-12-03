@@ -680,9 +680,9 @@ new_dataset_from_auto <- function(x, id = uuid::UUIDgenerate()) {
   bm <- try({
     # prepare boundary data. lat/long sf is passed as is: prioritizr uses
     # terra::perim(), which returns geodesic metres. lat/long rasters need
-    # geodesic_boundary_matrix(), as prioritizr would use degrees.
+    # constechr::geodesic_boundary_matrix(), as prioritizr would use degrees.
     if (inherits(spatial_data, "SpatRaster") && terra::is.lonlat(spatial_data)) {
-      bm <- geodesic_boundary_matrix(spatial_data)
+      bm <- constechr::geodesic_boundary_matrix(spatial_data)
     } else {
       bm <- prioritizr::boundary_matrix(spatial_data)
       # prioritizr returns CRS units for projected rasters, so convert to metres
