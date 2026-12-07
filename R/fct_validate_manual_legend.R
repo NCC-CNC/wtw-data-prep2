@@ -4,7 +4,9 @@
 #' - The actual unique raster values match the Values listed in metadata.
 #' - The number of Color and Labels entries match the number of Values.
 #'
-#' @param raster A SpatRaster object.
+#' @param raster A SpatRaster object, or a numeric vector of the layer's
+#'   distinct values over the planning units (zeros included), as the sparse
+#'   format's step 03 records them.
 #' @param values Character. Comma-separated values string from metadata.
 #' @param colors Character. Comma-separated color string from metadata.
 #' @param labels Character. Comma-separated labels string from metadata.
@@ -16,7 +18,11 @@ validate_manual_legend <- function(raster, values, colors, labels) {
   meta_values <- as.numeric(trimws(unlist(strsplit(as.character(values), ","))))
   n_colors <- length(trimws(unlist(strsplit(as.character(colors), ","))))
   n_labels <- length(trimws(unlist(strsplit(as.character(labels), ","))))
-  raster_values <- sort(terra::unique(raster, na.rm = TRUE)[[1]])
+  raster_values <- if (inherits(raster, "SpatRaster")) {
+    sort(terra::unique(raster, na.rm = TRUE)[[1]])
+  } else {
+    sort(unique(as.numeric(raster)))
+  }
 
   legend_errors <- character(0)
   n_raster <- length(raster_values)

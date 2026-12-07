@@ -104,3 +104,18 @@ test_that("5 unique values is still treated as manual", {
   )
   expect_equal(result, character(0))
 })
+
+test_that("a vector of distinct values works as the raster (sparse format)", {
+  expect_identical(
+    validate_manual_legend(c(1, 0), "0, 1", "#000000, #ffffff", "no, yes"),
+    character(0)
+  )
+  expect_match(
+    validate_manual_legend(c(0, 5), "0, 1", "#000000, #ffffff", "no, yes"),
+    "raster values are {0, 5}", fixed = TRUE
+  )
+  expect_match(
+    validate_manual_legend(1:6, "0, 1", "#000000, #ffffff", "no, yes"),
+    "should be 'continuous'"
+  )
+})

@@ -3,7 +3,7 @@
 # testthat sources this file with the working directory set to
 # tests/testthat. The pipeline steps are plain scripts that source their
 # helpers with paths relative to the repo root (e.g.
-# `source("R/fct_init_metadata.R")`), so they are sourced with the working
+# `source("R/wtw_class_Dataset.R")`), so they are sourced with the working
 # directory switched to the repo root and restored afterwards.
 
 # Absolute path to the repo root

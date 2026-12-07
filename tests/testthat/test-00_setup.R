@@ -1,7 +1,7 @@
 # 00 Setup: setup() reads setup.toml from the working directory and installs
 # missing packages. install.packages() is replaced in setup()'s environment so
 # no test can install anything; tests that reach remotes::install_github()
-# mock it, and the others skip unless constechr >= 0.4.1 is installed.
+# mock it, and the others skip unless constechr >= 0.5.0 is installed.
 
 SETUP_PKGS <- c(
   "assertthat", "data.table", "dplyr", "glue", "prioritizr", "RcppTOML",
@@ -26,16 +26,17 @@ skip_unless_setup_complete <- function() {
   for (pkg in SETUP_PKGS) {
     skip_if_not_installed(pkg)
   }
-  skip_if_not_installed("constechr", minimum_version = "0.4.1")
+  skip_if_not_installed("constechr", minimum_version = "0.5.0")
 }
 
-write_setup_toml <- function(dir) {
+write_setup_toml <- function(dir, aoi_shp = "fixture_aoi.shp", extra = NULL) {
   writeLines(
     c(
       "[local]",
       "project_dir = \"C:\\\\projects\\\\wtw\\\\fixture\"",
       "natdata_dir = \"C:\\\\NAT_DATA\\\\NAT_DATA_20261009\"",
-      "aoi_shp = \"fixture_aoi.shp\"",
+      if (!is.null(aoi_shp)) paste0("aoi_shp = \"", aoi_shp, "\""),
+      extra,
       "punits = \"aoi\\\\pu_1km.tif\"",
       "wtw_metadata = \"wtw\\\\metadata\\\\wtw-metadata.csv\"",
       "",
@@ -70,7 +71,8 @@ test_that("setup() returns the [local] and [wtw] tables of setup.toml", {
       natdata_dir = "C:\\\\NAT_DATA\\\\NAT_DATA_20261009",
       aoi_shp = "fixture_aoi.shp",
       punits = "aoi\\\\pu_1km.tif",
-      wtw_metadata = "wtw\\\\metadata\\\\wtw-metadata.csv"
+      wtw_metadata = "wtw\\\\metadata\\\\wtw-metadata.csv",
+      output_format = "standard"
     )
   )
   expect_mapequal(
@@ -84,6 +86,53 @@ test_that("setup() returns the [local] and [wtw] tables of setup.toml", {
     )
   )
   expect_length(env$installs, 0)
+})
+
+# --- output_format -----------------------------------------------------------
+
+setup_paths <- function(...) {
+  env <- setup_env()
+  dir <- new_temp_dir("setup")
+  write_setup_toml(dir, ...)
+  with_dir(dir, env$setup())$paths
+}
+
+test_that("output_format = \"sparse\" is kept, with or without an AOI", {
+  skip_unless_setup_complete()
+  paths <- setup_paths(extra = "output_format = \"sparse\"")
+  expect_identical(paths$output_format, "sparse")
+  expect_identical(paths$aoi_shp, "fixture_aoi.shp")
+
+  # national: aoi_shp empty, or left out
+  paths <- setup_paths(aoi_shp = "", extra = "output_format = \"sparse\"")
+  expect_identical(paths$aoi_shp, "")
+  paths <- setup_paths(aoi_shp = NULL, extra = "output_format = \"sparse\"")
+  expect_identical(paths$aoi_shp, "")
+})
+
+test_that("an unknown output_format stops", {
+  skip_unless_setup_complete()
+  expect_error(
+    setup_paths(extra = "output_format = \"dense\""),
+    "must be \"standard\" or \"sparse\""
+  )
+})
+
+test_that("the standard output format without an AOI stops", {
+  skip_unless_setup_complete()
+  expect_error(setup_paths(aoi_shp = ""), "needs an AOI")
+  expect_error(setup_paths(aoi_shp = NULL), "needs an AOI")
+  expect_error(
+    setup_paths(aoi_shp = " ", extra = "output_format = \"standard\""),
+    "needs an AOI"
+  )
+})
+
+test_that("has_aoi() is FALSE only for an empty or missing aoi_shp", {
+  env <- setup_env()
+  expect_true(env$has_aoi(list(aoi_shp = "aoi.shp")))
+  expect_false(env$has_aoi(list(aoi_shp = "")))
+  expect_false(env$has_aoi(list()))
 })
 
 test_that("setup() errors without a setup.toml in the working directory", {
@@ -179,7 +228,7 @@ test_that("setup() unloads an outdated constechr before installing it", {
     env$events,
     list(
       list("unload", "constechr"),
-      list("install_github", list("NCC-CNC/constechr@v0.4.1", upgrade = "never"))
+      list("install_github", list("NCC-CNC/constechr@v0.5.0", upgrade = "never"))
     )
   )
   expect_length(env$installs, 0)
@@ -194,12 +243,12 @@ test_that("setup() installs a missing constechr without unloading it", {
 
   expect_equal(
     env$events,
-    list(list("install_github", list("NCC-CNC/constechr@v0.4.1", upgrade = "never")))
+    list(list("install_github", list("NCC-CNC/constechr@v0.5.0", upgrade = "never")))
   )
 })
 
 test_that("setup() leaves an up-to-date constechr alone", {
-  env <- constechr_env(version = "0.4.1", loaded = TRUE)
+  env <- constechr_env(version = "0.5.0", loaded = TRUE)
   dir <- new_temp_dir("setup")
   write_setup_toml(dir)
 

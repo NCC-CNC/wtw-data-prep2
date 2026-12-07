@@ -14,6 +14,17 @@
 #'     - attribute.csv.gz
 #'     - boundary.csv.gz
 #'
+#' `setup.toml` `[local]` `output_format` chooses the output:
+#' - `"standard"` (the default): the web WTW project, as above. Needs an AOI.
+#' - `"sparse"`: sparse matrix inputs for scripted WTW workflows, with the
+#'   same layers, names, values, goals and metadata as the standard format.
+#'   Step 03 writes one sparse matrix per layer group to `rij/` instead of
+#'   TIFs, and step 05 writes the final matrices, `groups.csv`, `layers.csv`,
+#'   `boundary.rds` and the planning units to the `wtw` folder instead of the
+#'   four WTW project files. With `aoi_shp = ""`, the inputs are national:
+#'   step 02 is skipped and every cell of NAT_DATA's `_1km/idx.tif` with data
+#'   is a planning unit.
+#'
 #' @note Ensure that your `setup.toml` `[local]` and `[wtw]` paths are correctly
 #' set, and that the WTW project directory is initialized with your `aoi.shp`
 #' copied over.
@@ -36,29 +47,41 @@ configs <- setup()
 terra::gdalCache(size = 8000) # Set GDAL cache size to 8GB
 prep_paths <- configs$paths
 wtw <- configs$wtw
+output_format <- prep_paths$output_format
+national <- !has_aoi(prep_paths)
+print(paste0(
+  "Output format: ", output_format, if (national) " (national, no AOI)"
+))
 
 # 01 Initialize project folder ----
 source("R/01_init_project_folder.R")
 print("01 Intalizing project folder ...")
 init_project_folder(
-  project_dir = prep_paths$project_dir
+  project_dir = prep_paths$project_dir,
+  output_format = output_format
 )
 
 # 02 Build 1km grid ----
 source("R/02_aoi_to_1km_grid.R")
-print("02 Transforming AOI to 1km grid...")
-aoi_to_grid(
-  natdata_dir = prep_paths$natdata_dir,
-  project_dir = prep_paths$project_dir,
-  aoi_shp = prep_paths$aoi_shp
-)
+if (national) {
+  print("02 Skipped: no AOI, the planning units are national")
+} else {
+  print("02 Transforming AOI to 1km grid...")
+  aoi_to_grid(
+    natdata_dir = prep_paths$natdata_dir,
+    project_dir = prep_paths$project_dir,
+    aoi_shp = prep_paths$aoi_shp
+  )
+}
 
 # 03 Pull 1km datasets ----
 source("R/03_natdata.R")
 print("03 Extracting 1km National data...")
 natdata(
   natdata_dir = prep_paths$natdata_dir,
-  project_dir = prep_paths$project_dir
+  project_dir = prep_paths$project_dir,
+  output_format = output_format,
+  national = national
 )
 
 # 04 Build WTW project metadata ----
@@ -66,22 +89,31 @@ source("R/04_metadata.R")
 print("04 Building Metadata...")
 create_wtw_metadata(
   natdata_dir = prep_paths$natdata_dir,
-  project_dir = prep_paths$project_dir
+  project_dir = prep_paths$project_dir,
+  output_format = output_format
 )
 
 # 05 Build WTW project ----
 source("R/05_wtw.R")
-print("05 Building WTW project...")
-build_wtw_project(
-  project_dir = prep_paths$project_dir,
-  punits = prep_paths$punits,
-  wtw_metadata = prep_paths$wtw_metadata,
-  author = wtw$author,
-  email = wtw$email,
-  groups = wtw$groups,
-  project_name = wtw$project_name,
-  file_name = wtw$file_name
-)
+if (output_format == "sparse") {
+  print("05 Building sparse WTW inputs...")
+  build_wtw_sparse(
+    project_dir = prep_paths$project_dir,
+    wtw_metadata = prep_paths$wtw_metadata
+  )
+} else {
+  print("05 Building WTW project...")
+  build_wtw_project(
+    project_dir = prep_paths$project_dir,
+    punits = prep_paths$punits,
+    wtw_metadata = prep_paths$wtw_metadata,
+    author = wtw$author,
+    email = wtw$email,
+    groups = wtw$groups,
+    project_name = wtw$project_name,
+    file_name = wtw$file_name
+  )
+}
 
 # End timer
 end_time <- Sys.time()

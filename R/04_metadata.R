@@ -1,256 +1,126 @@
 #' Create wtw-metadata .csv
 #'
 #' Reads national WTW species and preparation metadata, combines it with
-#' raster statistics from the project’s TIF files, and generates a complete
-#' WTW metadata CSV for use in the WTW formatting script.
-#' 
+#' each layer's statistics, and generates a complete WTW metadata CSV for use
+#' in the WTW formatting script. The metadata rules (legend, values, colours,
+#' labels, names, goals) are [constechr::wtw_layer_metadata()]'s, so both
+#' output formats get the same metadata for the same layers.
+#'
+#' Each layer's statistics are its number of distinct values and its maximum
+#' over the planning units, zeros included:
+#' - Standard format: read from the TIFs in the project's `tifs` folder.
+#' - Sparse format: from `rij/layers.csv`, written by step 03 from the sparse
+#'   matrices. Rows are put in the order the standard format lists its TIFs,
+#'   so the two formats write the same file.
+#'
 #' @param project_dir Character. Path to the project directory containing the
-#'   `tifs` folder and the output `wtw/metadata` folder.
-#'   
+#'   `tifs` (standard) or `rij` (sparse) folder and the output `wtw/metadata`
+#'   folder.
+#'
 #' @param natdata_dir Character. Path to the national data directory containing
-#'   WTW metadata files: 
+#'   WTW metadata files:
 #'   - `WTW_NAT_SPECIES_METADATA.xlsx`
 #'   - `WTW_NAT_PREP_METADATA.csv`
-#'   
-#' @return Side effect: writes wtw-metadata.csv file.
-#' 
+#'
+#' @param output_format Character. `"standard"` (the default) or `"sparse"`
+#'   (see `setup.toml` `output_format`).
+#'
+#' @return Side effect: writes wtw-metadata.csv file. Invisibly returns the
+#'   metadata as a data frame.
+#'
 #' -----------------------------------------------------------------------------
 
-# Source function
-source("R/fct_init_metadata.R")
-create_wtw_metadata <- function(project_dir, natdata_dir) {
-  
-  TIF_DIR <- file.path(project_dir, "tifs")
-  WTW_SPECIES <- file.path(natdata_dir, "WTW_NAT_SPECIES_METADATA.xlsx")
+create_wtw_metadata <- function(project_dir, natdata_dir,
+                                output_format = "standard") {
 
-  # Read-in metadata
-  ## wtw prep metadata, all rows (active and inactive)
-  wtw_prep_meta <- constechr::read_natdata_metadata(
-    natdata_dir, active_only = FALSE
+  # Layer statistics
+  layers <- if (identical(output_format, "sparse")) {
+    sparse_layer_stats(project_dir)
+  } else {
+    tif_layer_stats(file.path(project_dir, "tifs"))
+  }
+
+  # Metadata rows, from the catalogue (all rows, active and inactive) and the
+  # species workbook
+  df <- constechr::wtw_layer_metadata(
+    layers = layers,
+    catalogue = constechr::read_natdata_metadata(
+      natdata_dir, active_only = FALSE
+    ),
+    species = constechr::read_natdata_species_metadata(natdata_dir)
   )
-  
-  ## wtw species metadata
-  sheet_names <- readxl::excel_sheets(WTW_SPECIES)
-  wtw_species_meta <- setNames(
-    lapply(sheet_names, function(x) readxl::read_excel(WTW_SPECIES, sheet = x)),
-    sheet_names
-  )
-  
-  # TIF list
-  tif_list <- list.files(TIF_DIR, pattern = "\\.tif$", full.names = TRUE, recursive = TRUE)
-  
-  # Init output
-  df <- init_metadata()
-  
-  ## Loop over each tiff file:
-  for (i in seq_along(tif_list)) {
-    
-    # Get file names
-    tif_path <- tif_list[i]
-    tif_base <- tools::file_path_sans_ext(basename(tif_path))
-    tif_name <- paste0(tif_base, ".tif")  
-    
-    # Get metadata associated with the file path and file name
-    if (grepl("species/eccc_ch", tif_path)) {
-      wtw_species_meta_row <- dplyr::filter(wtw_species_meta$ECCC_CH, File == tif_name)
-      wtw_prep_meta_row    <- dplyr::filter(wtw_prep_meta, path == "themes/species/eccc_ch")
-    } else if (grepl("species/eccc_sar", tif_path)) {
-      wtw_species_meta_row <- dplyr::filter(wtw_species_meta$ECCC_SAR, File == tif_name)
-      wtw_prep_meta_row    <- dplyr::filter(wtw_prep_meta, path == "themes/species/eccc_sar")
-    } else if (grepl("species/iucn_amph", tif_path)) {
-      wtw_species_meta_row <- dplyr::filter(wtw_species_meta$IUCN_AMPH, File == tif_name)
-      wtw_prep_meta_row    <- dplyr::filter(wtw_prep_meta, path == "themes/species/iucn_amph")
-    } else if (grepl("species/iucn_bird", tif_path)) {
-      wtw_species_meta_row <- dplyr::filter(wtw_species_meta$IUCN_BIRD, File == tif_name)
-      season <- stringr::str_extract(tif_base, "(?<=_)[0-9]+(?=_)")
-      wtw_prep_meta_row <- dplyr::filter(wtw_prep_meta, short_name == paste0("IUCN_BIRD_S", season))
-    } else if (grepl("species/iucn_mamm", tif_path)) {
-      wtw_species_meta_row <- dplyr::filter(wtw_species_meta$IUCN_MAMM, File == tif_name)
-      wtw_prep_meta_row    <- dplyr::filter(wtw_prep_meta, path == "themes/species/iucn_mamm")
-    } else if (grepl("species/iucn_rept", tif_path)) {
-      wtw_species_meta_row <- dplyr::filter(wtw_species_meta$IUCN_REPT, File == tif_name)
-      wtw_prep_meta_row    <- dplyr::filter(wtw_prep_meta, path == "themes/species/iucn_rept")
-    } else if (grepl("species/nsc_end", tif_path)) {
-      wtw_species_meta_row <- dplyr::filter(wtw_species_meta$NSC_END, File == tif_name)
-      wtw_prep_meta_row    <- dplyr::filter(wtw_prep_meta, path == "themes/species/nsc_end")
-    } else if (grepl("species/nsc_sar", tif_path)) {
-      wtw_species_meta_row <- dplyr::filter(wtw_species_meta$NSC_SAR, File == tif_name)
-      wtw_prep_meta_row    <- dplyr::filter(wtw_prep_meta, path == "themes/species/nsc_sar")
-    } else if (grepl("species/nsc_spp", tif_path)) {
-      wtw_species_meta_row <- dplyr::filter(wtw_species_meta$NSC_SPP, File == tif_name)
-      wtw_prep_meta_row    <- dplyr::filter(wtw_prep_meta, path == "themes/species/nsc_spp")
-    } else if (grepl("species/ncc_sdm", tif_path)) {
-      wtw_species_meta_row <- dplyr::filter(wtw_species_meta$NCC_SDM, File == tif_name)
-      wtw_prep_meta_row    <- dplyr::filter(wtw_prep_meta, path == "themes/species/ncc_sdm")
-    } else if (grepl("species/ncc_sar_aoh", tif_path)) {
-      wtw_species_meta_row <- dplyr::filter(wtw_species_meta$NCC_SAR_AOH, File == tif_name)
-      wtw_prep_meta_row    <- dplyr::filter(wtw_prep_meta, path == "themes/species/ncc_sar_aoh")
-    } else {
-      wtw_species_meta_row <- NULL
-      wtw_prep_meta_row    <- dplyr::filter(wtw_prep_meta, wtw_file_name == tif_name)
-    }
-    
-    # Read-in raster
-    r <- terra::rast(tif_list[i])
-    
-    # Get raster stats
-    ## drop categories so stats use the cell values, not the category labels
-    if (any(terra::is.factor(r))) levels(r) <- NULL
-    ## df
-    r_df <- terra::as.data.frame(r, na.rm=TRUE)
-    ## number of unique value
-    u_values <- nrow(unique(r_df)) |> as.numeric()
-    ## max raster value
-    max_value <- max(r_df) |> as.numeric()
-    
-    ## FILE ----------------------------------------------------------------------
-    FILE <- tif_name
-    
-    ## TYPE ----------------------------------------------------------------------
-    TYPE <-  dplyr::pull(wtw_prep_meta_row, type)
-    
-    ## NAME ----------------------------------------------------------------------
-    if (is.null(wtw_species_meta_row)) {
-      NAME <- dplyr::pull(wtw_prep_meta_row, legend_name)
-    } else {
-      NAME <- dplyr::pull(wtw_species_meta_row, Common_Name)
-    }
-    
-    ## THEME -------------------------------------------------------------------
-    THEME <- dplyr::pull(wtw_prep_meta_row, theme_group_name)
-    
-    ## LEGEND ------------------------------------------------------------------
-    LEGEND <- if (u_values > 2) "continuous" else "manual"
-  
-    ## VALUES ------------------------------------------------------------------
-    if (identical(u_values, 2) && identical(max_value, 1)) {
-      VALUES <- "0, 1" # IUCN, NSC, KBA, Includes 
-    } else if (identical(u_values, 2)) {
-      VALUES <- paste0("0,", max_value) # ECCC: rare case if only 2 unique values
-    } else if (identical(u_values, 1)) {
-      VALUES <- max_value # covers entire AOI
-    } else {
-      VALUES <- "" # continuous data does not need values
-    }
-    
-    ## COLOR -------------------------------------------------------------------
-    short_name <- dplyr::pull(wtw_prep_meta_row, short_name)
-    legend_color <- dplyr::pull(wtw_prep_meta_row, legend_color)
-    COLOR <- dplyr::case_when(
-      short_name == "ECCC_CH"   & u_values == 2 ~ "#00000000, #756bb1",
-      short_name == "ECCC_CH"   & u_values == 1 ~ "#756bb1",
-      short_name == "ECCC_CH"   & LEGEND == "continuous" ~ legend_color,
-      short_name == "ECCC_SAR"  & u_values == 2 ~ "#00000000, #fb9a99",
-      short_name == "ECCC_SAR"  & u_values == 1 ~ "#fb9a99",
-      short_name == "ECCC_SAR"  & LEGEND == "continuous" ~ legend_color,
-      short_name == "IUCN_AMPH" & u_values == 2 ~ legend_color,
-      short_name == "IUCN_AMPH" & u_values == 1 ~ "#a6cee3",
-      short_name == "IUCN_BIRD" & u_values == 2 ~ legend_color,
-      short_name == "IUCN_BIRD" & u_values == 1 ~ "#ff7f00",
-      short_name == "IUCN_MAMM" & u_values == 2 ~ legend_color,
-      short_name == "IUCN_MAMM" & u_values == 1 ~ "#b15928",
-      short_name == "IUCN_REPT" & u_values == 2 ~ legend_color,
-      short_name == "IUCN_REPT" & u_values == 1 ~ "#b2df8a",
-      short_name == "NSC_END" & u_values == 2 ~ legend_color,
-      short_name == "NSC_END" & u_values == 1 ~ "#4575b4",
-      short_name == "NSC_SAR" & u_values == 2 ~ legend_color,
-      short_name == "NSC_SAR" & u_values == 1 ~ "#d73027",
-      short_name == "NSC_SPP" & u_values == 2 ~ legend_color,
-      short_name == "NSC_SPP" & u_values == 1 ~ "#e6f598",
-      short_name == "NCC_SDM" & u_values == 2 ~ legend_color,
-      short_name == "NCC_SDM" & u_values == 1 ~ "#ecde10",
-      short_name == "NCC_SAR_AOH" & u_values == 2 ~ "#00000000, #da10ec",
-      short_name == "NCC_SAR_AOH" & u_values == 1 ~ "#da10ec",
-      short_name == "NCC_SAR_AOH" & LEGEND == "continuous" ~ legend_color,
-      short_name == "KBA" & u_values == 2 ~ legend_color,
-      short_name == "KBA" & u_values == 1 ~ "#1c9099",
-      short_name == "CPCAD" & u_values == 2 ~ legend_color,
-      short_name == "CPCAD" & u_values == 1 ~ "#7fbc41",
-      TRUE ~ legend_color
-    )
-    
-    ## LABELS ------------------------------------------------------------------
-    legend_label <- dplyr::pull(wtw_prep_meta_row, legend_label)
-    LABELS <- dplyr::case_when(
-      short_name == "ECCC_CH"   & u_values == 2 ~ legend_label,
-      short_name == "ECCC_CH"   & u_values == 1 ~ "Habitat",
-      short_name == "ECCC_SAR"  & u_values == 2 ~ legend_label,
-      short_name == "ECCC_SAR"  & u_values == 1 ~ "Range",
-      short_name == "IUCN_AMPH" & u_values == 2 ~ legend_label,
-      short_name == "IUCN_AMPH" & u_values == 1 ~ "Habitat",
-      short_name == "IUCN_BIRD" & u_values == 2 ~ legend_label,
-      short_name == "IUCN_BIRD" & u_values == 1 ~ "Habitat",
-      short_name == "IUCN_MAMM" & u_values == 2 ~ legend_label,
-      short_name == "IUCN_MAMM" & u_values == 1 ~ "Habitat",
-      short_name == "IUCN_REPT" & u_values == 2 ~ legend_label,
-      short_name == "IUCN_REPT" & u_values == 1 ~ "Habitat",
-      short_name == "NSC_END" & u_values == 2 ~ legend_label,
-      short_name == "NSC_END" & u_values == 1 ~ "Occurrence",
-      short_name == "NSC_SAR" & u_values == 2 ~ legend_label,
-      short_name == "NSC_SAR" & u_values == 1 ~ "Occurrence",
-      short_name == "NSC_SPP" & u_values == 2 ~ legend_label,
-      short_name == "NSC_SPP" & u_values == 1 ~ "Occurrence",
-      short_name == "NCC_SDM" & u_values == 2 ~ legend_label,
-      short_name == "NCC_SDM" & u_values == 1 ~ "Habitat",
-      short_name == "NCC_SAR_AOH" & u_values == 2 ~ legend_label,
-      short_name == "NCC_SAR_AOH" & u_values == 1 ~ "Habitat",
-      short_name == "KBA" & u_values == 2 ~ legend_label,
-      short_name == "KBA" & u_values == 1 ~ "KBA",
-      short_name == "CPCAD" & u_values == 2 ~ legend_label,
-      short_name == "CPCAD" & u_values == 1 ~ "included",
-      TRUE ~ legend_label
-    )    
-    
-    ## UNITS -------------------------------------------------------------------
-    UNIT <- dplyr::pull(wtw_prep_meta_row, unit)
-    
-    ## PROVENANCE --------------------------------------------------------------
-    PROVENANCE <- dplyr::pull(wtw_prep_meta_row, provenance)
-    
-    ## VISIBLE -----------------------------------------------------------------
-    VISIBLE <- dplyr::pull(wtw_prep_meta_row, visible) 
-    
-    ## HIDDEN ------------------------------------------------------------------
-    HIDDEN <- dplyr::pull(wtw_prep_meta_row, hidden)
-    
-    ## DOWNLOADABLE ------------------------------------------------------------
-    DOWNLOADABLE <- dplyr::pull(wtw_prep_meta_row, downloadable)     
-    
-    ## GOAL --------------------------------------------------------------------
-    category <- dplyr::pull(wtw_prep_meta_row, category)
-    GOAL <- switch(
-      category,
-      "species" = dplyr::pull(wtw_species_meta_row, Goal),
-      "habitat" = "0.2",
-      ""
-    )
-    
-    ## Build new national row ----
-    new_row <- c(
-      TYPE, 
-      THEME, 
-      FILE, 
-      NAME, 
-      LEGEND, 
-      VALUES, 
-      COLOR, 
-      LABELS, 
-      UNIT, 
-      PROVENANCE,
-      VISIBLE, 
-      HIDDEN, 
-      DOWNLOADABLE, 
-      GOAL
-    )
-      
-    ## Append to DF
-    df <- structure(rbind(df, new_row), .Names = names(df))
-  } 
-  
+
   # Write to csv ----
   write.csv(
     df,
     file.path(project_dir, "wtw/metadata/wtw-metadata.csv"),
     row.names = FALSE
   )
+  invisible(df)
+}
+
+#' Layer statistics from the standard format's TIFs
+#'
+#' @param tif_dir Character. The project's `tifs` folder.
+#'
+#' @return A data frame with one row per TIF, in `list.files()` order: `file`
+#'   (the TIF's file name), `subdir` (its folder relative to `tif_dir`, the
+#'   catalogue's `path`), `n_values` (distinct values over the planning
+#'   units, zeros included) and `max`.
+tif_layer_stats <- function(tif_dir) {
+  tif_list <- list.files(
+    tif_dir, pattern = "\\.tif$", full.names = TRUE, recursive = TRUE
+  )
+  rel <- list.files(tif_dir, pattern = "\\.tif$", recursive = TRUE)
+  stats <- lapply(tif_list, function(path) {
+    r <- terra::rast(path)
+    # drop categories so stats use the cell values, not the category labels
+    if (any(terra::is.factor(r))) levels(r) <- NULL
+    r_df <- terra::as.data.frame(r, na.rm = TRUE)
+    c(
+      n_values = as.numeric(nrow(unique(r_df))),
+      max = as.numeric(max(r_df))
+    )
+  })
+  data.frame(
+    file = basename(tif_list),
+    subdir = ifelse(dirname(rel) == ".", "", dirname(rel)),
+    n_values = vapply(stats, `[[`, numeric(1), "n_values"),
+    max = vapply(stats, `[[`, numeric(1), "max"),
+    stringsAsFactors = FALSE
+  )
+}
+
+#' Layer statistics from the sparse format's step 03 layer table
+#'
+#' @param project_dir Character. The project directory, with `rij/layers.csv`.
+#'
+#' @return A data frame with one row per layer: `file` (the standard format's
+#'   TIF file name), `subdir`, `product_id`, `n_values` and `max`, in the
+#'   order the standard format lists its TIFs (`tif_layer_stats()`).
+sparse_layer_stats <- function(project_dir) {
+  path <- file.path(project_dir, "rij", "layers.csv")
+  if (!file.exists(path)) {
+    stop(
+      "No ", path, ": run step 03 with output_format = \"sparse\" first.",
+      call. = FALSE
+    )
+  }
+  x <- utils::read.csv(path, stringsAsFactors = FALSE, na.strings = "")
+  layers <- data.frame(
+    file = x$metadata_file,
+    subdir = ifelse(is.na(x$subdir), "", x$subdir),
+    product_id = x$product_id,
+    n_values = as.numeric(x$n_values),
+    max = as.numeric(x$max),
+    stringsAsFactors = FALSE
+  )
+  # list.files() order of tifs/<subdir>/<file>: alphabetical on the full
+  # path in the session's collation (not C-locale byte order)
+  key <- ifelse(
+    nzchar(layers$subdir), file.path(layers$subdir, layers$file), layers$file
+  )
+  layers <- layers[order(key), , drop = FALSE]
+  rownames(layers) <- NULL
+  layers
 }
