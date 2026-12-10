@@ -47,8 +47,7 @@ Needed to clone and sync IT managed GitHub repos locally.
   | File | Contents |
   |---|---|
   | `species/<group>.rds`, `<type>_<folder>.rds` | one sparse matrix (`dgCMatrix`, layers x planning units) per layer group |
-  | `groups.csv` | one row per matrix file |
-  | `layers.csv` | one row per layer: its WTW metadata (including `goal`) and statistics |
+  | `layers.csv` | one row per layer: its matrix `file` and `row`, `name`, `type`, `theme`, `goal` and statistics; `unique(file)` lists the matrices. Display fields (names, legends, colours) stay in `wtw/metadata/wtw-metadata.csv`, joined on `metadata_file` |
   | `boundary.rds` | boundary matrix, metres |
   | `planning_units.tif`, `pu_cells.rds` | planning-unit ids, and their `_1km/idx.tif` cell numbers |
   | `dropped_layers.csv` | layers with no values, left out |
@@ -99,7 +98,7 @@ time. From the repo root, run:
 testthat::test_dir("tests/testthat")
 ```
 
-They need constechr 0.5.0 or later, and `openxlsx` for the `04_metadata.R` and sparse format tests (skipped
+They need constechr 0.6.0 or later, and `openxlsx` for the `04_metadata.R` and sparse format tests (skipped
 without it).
 
 #### ArcGIS toolbox Python environment

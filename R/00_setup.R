@@ -10,7 +10,7 @@
 #'   (per-layer tifs, then `attribute.csv.gz`, `spatial.tif`, boundary and
 #'   configuration). Needs an AOI (`aoi_shp`).
 #' - `"sparse"`: sparse matrix inputs for scripted WTW workflows (one sparse
-#'   matrix per layer group, `groups.csv`, `layers.csv`, boundary and
+#'   matrix per layer group, `layers.csv`, boundary and
 #'   planning units, in the project's `wtw` folder). With an AOI, or
 #'   national with `aoi_shp` empty or missing (every cell of NAT_DATA's
 #'   `_1km/idx.tif` with data is a planning unit).
@@ -59,7 +59,7 @@ setup <- function() {
   # Check its version without loading it, and unload it before installing:
   # reinstalling a loaded package corrupts it for the rest of the R session
   constechr_ok <- tryCatch(
-    utils::packageVersion("constechr") >= "0.5.0",
+    utils::packageVersion("constechr") >= "0.6.0",
     error = function(e) FALSE
   )
   if (!constechr_ok) {
@@ -68,7 +68,7 @@ setup <- function() {
       install.packages("remotes", repos = "https://cloud.r-project.org")
     }
     message("Installing constechr...")
-    remotes::install_github("NCC-CNC/constechr@v0.5.0", upgrade = "never")
+    remotes::install_github("NCC-CNC/constechr@v0.6.0", upgrade = "never")
   }
 
   # Read-in toml and return configs

@@ -45,8 +45,8 @@ make_sparse_project <- function(national = FALSE) {
 # (layers x planning units), rows named after the layers
 read_sparse_layers <- function(project_dir) {
   wtw_dir <- file.path(project_dir, "wtw")
-  groups <- utils::read.csv(file.path(wtw_dir, "groups.csv"))
-  do.call(rbind, lapply(file.path(wtw_dir, groups$file), readRDS))
+  layers <- utils::read.csv(file.path(wtw_dir, "layers.csv"))
+  do.call(rbind, lapply(file.path(wtw_dir, unique(layers$file)), readRDS))
 }
 
 # The standard project's attribute.csv.gz values (test-05_wtw.R) for the 5
@@ -115,7 +115,8 @@ test_that("layers.csv carries the metadata and goals by layer name", {
   k <- match(layers$metadata_file, meta$File)
   expect_false(anyNA(k))
   expect_identical(layers$type, meta$Type[k])
-  expect_identical(layers$title, meta$Name[k])
+  is_theme <- layers$type == "theme"
+  expect_identical(layers$theme[is_theme], meta$Theme[k][is_theme])
   goals <- suppressWarnings(as.numeric(meta$Goal[k]))
   expect_identical(layers$goal, goals)
   expect_identical(

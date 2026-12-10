@@ -19,7 +19,7 @@
 #' - `"sparse"`: sparse matrix inputs for scripted WTW workflows, with the
 #'   same layers, names, values, goals and metadata as the standard format.
 #'   Step 03 writes one sparse matrix per layer group to `rij/` instead of
-#'   TIFs, and step 05 writes the final matrices, `groups.csv`, `layers.csv`,
+#'   TIFs, and step 05 writes the final matrices, `layers.csv`,
 #'   `boundary.rds` and the planning units to the `wtw` folder instead of the
 #'   four WTW project files. With `aoi_shp = ""`, the inputs are national:
 #'   step 02 is skipped and every cell of NAT_DATA's `_1km/idx.tif` with data

@@ -481,9 +481,9 @@ build_wtw_project <- function(
 #'
 #' @return Side effects: writes the sparse inputs to `<project_dir>/wtw`:
 #' one sparse matrix per layer group (`species/<group>.rds`,
-#' `<type>_<folder>.rds`), `groups.csv`, `layers.csv`, `dropped_layers.csv`,
-#' `boundary.rds`, `planning_units.tif`, `pu_cells.rds` and
-#' `format_version.txt`. Invisibly returns the final layer table.
+#' `<type>_<folder>.rds`), `layers.csv` (whose `file` column lists the
+#' matrices), `dropped_layers.csv`, `boundary.rds`, `planning_units.tif` and
+#' `pu_cells.rds`. Invisibly returns the final layer table.
 #'
 #'------------------------------------------------------------------------------
 build_wtw_sparse <- function(project_dir, wtw_metadata) {
