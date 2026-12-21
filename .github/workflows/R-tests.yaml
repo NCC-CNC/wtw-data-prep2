@@ -1,8 +1,6 @@
 # Runs the R tests (tests/testthat) with the packages pinned in renv.lock.
 #
-# Windows, as the pipeline's users run it: step 05 writes to <project>/WTW
-# while step 01 creates <project>/wtw, the same folder only on a
-# case-insensitive file system.
+# Windows, as the pipeline's users run it.
 name: R tests
 
 on:

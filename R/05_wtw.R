@@ -37,11 +37,11 @@
 #' @param file_name Character. Base name for output project files. Configured
 #' via `file_name` under the `[wtw]` table in `setup.toml`.
 #'
-#'  @return Side effects: writes 4 WTW project files to disk:
-#'  - configuration.yaml
-#'  - spatial.tif
-#'  - attribute.csv.gz
-#'  - boundary.csv.gz
+#'  @return Side effects: writes 4 WTW project files to `<project_dir>/wtw`:
+#'  - `<file_name>-configs.yaml`
+#'  - `<file_name>-spatial.tif`
+#'  - `<file_name>-attribute.csv.gz`
+#'  - `<file_name>-boundary.csv.gz`
 #'
 #'------------------------------------------------------------------------------
 
@@ -440,6 +440,9 @@ build_wtw_project <- function(
   }
 
   # Write WTW project ----------------------------------------------------------
+  ## to the project's wtw folder, which step 01 creates (lower case: the
+  ## same folder as WTW only on a case-insensitive file system)
+  wtw_dir <- file.path(project_dir, "wtw")
   write_project(
     themes_params = themes_params,
     weights_params = weights_params,
@@ -447,22 +450,10 @@ build_wtw_project <- function(
     excludes_params = excludes_params,
     dataset = dataset,
     name = project_name,
-    path = file.path(project_dir, "WTW", paste0(file_name, "-configs.yaml")),
-    spatial_path = file.path(
-      project_dir,
-      "WTW",
-      paste0(file_name, "-spatial.tif")
-    ),
-    attribute_path = file.path(
-      project_dir,
-      "WTW",
-      paste0(file_name, "-attribute.csv.gz")
-    ),
-    boundary_path = file.path(
-      project_dir,
-      "WTW",
-      paste0(file_name, "-boundary.csv.gz")
-    ),
+    path = file.path(wtw_dir, paste0(file_name, "-configs.yaml")),
+    spatial_path = file.path(wtw_dir, paste0(file_name, "-spatial.tif")),
+    attribute_path = file.path(wtw_dir, paste0(file_name, "-attribute.csv.gz")),
+    boundary_path = file.path(wtw_dir, paste0(file_name, "-boundary.csv.gz")),
     mode = "advanced",
     user_groups = groups,
     author_name = author,

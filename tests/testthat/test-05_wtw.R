@@ -3,9 +3,6 @@ source_pipeline("05_wtw.R")
 # Step 05 reads the project's tifs/ and wtw-metadata.csv. The metadata is
 # written from expected_wtw_metadata() (what step 04 writes, pinned in
 # test-04_metadata.R), so these tests don't need openxlsx.
-#
-# Note: 05 writes to <project_dir>/WTW while 01 creates <project_dir>/wtw;
-# that is the same folder only on a case-insensitive file system (Windows).
 
 NATDATA_05 <- make_natdata()
 PROJECT_05 <- make_project(NATDATA_05)
@@ -34,7 +31,7 @@ run_wtw <- function(project_dir) {
   invisible(project_dir)
 }
 
-wtw_path <- function(project_dir, file) file.path(project_dir, "WTW", file)
+wtw_path <- function(project_dir, file) file.path(project_dir, "wtw", file)
 
 # Reads, edits and rewrites a project's wtw-metadata.csv
 edit_metadata <- function(project_dir, fun) {
