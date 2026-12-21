@@ -308,6 +308,61 @@ expect_wtw_error <- function(project_dir, regexp) {
   expect_false(any(file.exists(wtw_path(project_dir, WTW_FILES))))
 }
 
+# --- all-zero projects ------------------------------------------------------
+
+# Sets every value of a project's tifs whose names match `pattern` to 0, and
+# makes their legends continuous (check 4 would stop a manual legend first)
+zero_layers <- function(project_dir, pattern) {
+  tifs <- list.files(
+    file.path(project_dir, "tifs"), pattern = pattern, recursive = TRUE,
+    full.names = TRUE
+  )
+  for (f in tifs) {
+    r <- terra::rast(f)
+    zero <- r * 0
+    tmp <- tempfile(fileext = ".tif")
+    terra::writeRaster(zero, tmp, datatype = terra::datatype(r))
+    file.copy(tmp, f, overwrite = TRUE)
+  }
+  edit_metadata(project_dir, function(m) {
+    zeroed <- m$File %in% basename(tifs)
+    m$Legend[zeroed] <- "continuous"
+    m$Color[zeroed] <- "viridis"
+    m
+  })
+  invisible(basename(tifs))
+}
+
+test_that("all layers being all-zero stops with a clear error", {
+  project_dir <- copy_dir(PROJECT_05, "project")
+  zero_layers(project_dir, "\\.tif$")
+
+  expect_wtw_error(
+    project_dir,
+    paste0(
+      "All 7 layer(s) have only zero/NA values in the AOI, so there is no ",
+      "WTW project to build."
+    )
+  )
+})
+
+test_that("all themes being all-zero stops, listing them", {
+  project_dir <- copy_dir(PROJECT_05, "project")
+  zero_layers(project_dir, "^T_.*\\.tif$")
+
+  expect_wtw_error(
+    project_dir,
+    paste0(
+      "No theme layer has values in the AOI, and a WTW project needs at ",
+      "least one. Theme layers with all zero/NA values:\n",
+      "  - T_NAT_HABITAT_Forest_fixture_ha.tif\n",
+      "  - T_NAT_ECCC_CH_SPA.tif\n",
+      "  - T_NAT_ECCC_CH_SPB.tif\n",
+      "  - T_NAT_ECCC_CH_SPC.tif"
+    )
+  )
+})
+
 test_that("check 1: a metadata file missing from tifs/ stops", {
   project_dir <- copy_dir(PROJECT_05, "project")
   edit_metadata(project_dir, function(m) {
