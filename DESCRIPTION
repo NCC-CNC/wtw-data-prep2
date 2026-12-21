@@ -38,6 +38,7 @@ LazyData: true
 RoxygenNote: 7.3.2
 Suggests:
     openxlsx (>= 4.2.5),
+    R.utils (>= 2.12.0),
     remotes (>= 2.5.0),
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
