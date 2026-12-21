@@ -52,15 +52,29 @@ def test_conversion_props_unsupported_unit(request, fixture, unit):
         cp.conversion_props(request.getfixturevalue(fixture), unit)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="`Point or MultiPoint and count` binds as `Point or (MultiPoint "
-    "and count)`, so a Point layer is accepted with any unit",
-)
+@pytest.fixture
+def multipoints(folder):
+    from conftest import SR, write_features
+    shape = arcpy.Multipoint(
+        arcpy.Array([arcpy.Point(100, 100), arcpy.Point(1500, 500)]), SR
+    )
+    return write_features(folder, "multipoint.shp", "MULTIPOINT", [shape])
+
+
 def test_conversion_props_point_needs_count(points):
     import fct_conversion_props as cp
     with pytest.raises(ValueError, match="unsupported"):
         cp.conversion_props(points, "ha")
+
+
+@pytest.mark.parametrize("unit", ["count", "ha"])
+def test_conversion_props_multipoint_unsupported(multipoints, unit):
+    # vector_pull() would count each multipoint feature once per planning
+    # unit, not each of its points
+    import fct_conversion_props as cp
+    assert arcpy.Describe(multipoints).shapeType == "Multipoint"
+    with pytest.raises(ValueError, match="unsupported"):
+        cp.conversion_props(multipoints, unit)
 
 
 # --- fct_vector_pull ---------------------------------------------------------
