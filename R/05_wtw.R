@@ -456,3 +456,95 @@ build_wtw_project <- function(
   rm(list = ls())
   gc()
 }
+
+#' Build sparse WTW inputs
+#'
+#' The sparse output format's step 05 (`setup.toml` `output_format =
+#' "sparse"`): applies step 05's rules to step 03's sparse matrices (in
+#' `rij/`) using the project's WTW metadata, and writes the sparse inputs for
+#' scripted WTW workflows to the project's `wtw` folder, using
+#' [constechr::write_wtw_sparse_project()]. The same rules as
+#' `build_wtw_project()`: layers whose values sum to 0 are dropped with a
+#' warning, theme names have `.` replaced by `_`, weights are clamped at 0,
+#' and includes and excludes become 0/1 at 0.5. Goals, names and the other
+#' metadata come from `wtw-metadata.csv`, so edits to it carry through.
+#'
+#' Before writing, manual legends are checked against each layer's distinct
+#' values (check 4 of `build_wtw_project()`), from `rij/layers.csv`. Checks 1
+#' to 3 are made by [constechr::write_wtw_sparse_project()].
+#'
+#' @param project_dir Character. Path to the project directory containing
+#' `rij/` (step 03) and the WTW metadata CSV.
+#'
+#' @param wtw_metadata Character. Relative path (from `project_dir`) to the
+#' WTW metadata CSV file (e.g., `"wtw/metadata/wtw-metadata.csv"`).
+#'
+#' @return Side effects: writes the sparse inputs to `<project_dir>/wtw`:
+#' one sparse matrix per layer group (`species/<group>.rds`,
+#' `<type>_<folder>.rds`), `layers.csv` (whose `file` column lists the
+#' matrices), `dropped_layers.csv`, `boundary.rds`, `planning_units.tif` and
+#' `pu_cells.rds`. Invisibly returns the final layer table.
+#'
+#'------------------------------------------------------------------------------
+build_wtw_sparse <- function(project_dir, wtw_metadata) {
+  meta_path <- file.path(project_dir, wtw_metadata)
+  layers_path <- file.path(project_dir, "rij", "layers.csv")
+  if (!file.exists(layers_path)) {
+    stop(
+      "No ", layers_path, ": run step 03 with output_format = \"sparse\" ",
+      "first.",
+      call. = FALSE
+    )
+  }
+
+  # Check 4: manual legends against each layer's distinct values
+  meta_encoding <- readr::guess_encoding(meta_path)$encoding[1]
+  metadata <- readr::read_csv(
+    meta_path,
+    locale = readr::locale(encoding = meta_encoding),
+    show_col_types = FALSE,
+    comment = ""
+  )
+  layers <- utils::read.csv(
+    layers_path, stringsAsFactors = FALSE, na.strings = "",
+    colClasses = c(values = "character")
+  )
+  manual_legend_msgs <- character(0)
+  for (i in which(metadata$Legend == "manual")) {
+    k <- match(metadata$File[i], layers$metadata_file)
+    if (is.na(k)) next # a missing layer is check 1's error
+    layer_values <- if (layers$n_values[k] > 5) {
+      # more distinct values than step 03 records: only the count is used
+      seq_len(layers$n_values[k])
+    } else {
+      as.numeric(strsplit(layers$values[k], ",", fixed = TRUE)[[1]])
+    }
+    legend_errors <- validate_manual_legend(
+      layer_values, metadata$Values[i], metadata$Color[i], metadata$Labels[i]
+    )
+    if (length(legend_errors) > 0) {
+      manual_legend_msgs <- c(
+        manual_legend_msgs,
+        sprintf(
+          "  - Row %d: %s (Name: '%s')\n    %s",
+          i + 1, metadata$File[i], metadata$Name[i],
+          paste(legend_errors, collapse = "; ")
+        )
+      )
+    }
+  }
+  if (length(manual_legend_msgs) > 0) {
+    stop(
+      "Mismatch between layer values and metadata for manual legends:\n",
+      paste(manual_legend_msgs, collapse = "\n")
+    )
+  }
+
+  out <- constechr::write_wtw_sparse_project(
+    project_dir = project_dir,
+    metadata = meta_path,
+    rij_dir = "rij",
+    output_dir = "wtw"
+  )
+  invisible(out)
+}

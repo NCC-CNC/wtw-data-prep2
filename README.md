@@ -31,6 +31,60 @@ For version control and managing code repositories.
 - **Personal GitHub account**:   
 Needed to clone and sync IT managed GitHub repos locally.
 
+#### Output formats
+`setup.toml` `[local]` `output_format` chooses what the pipeline builds:
+
+- `"standard"` (the default if the setting is missing): the web WTW project
+  (`-configs.yaml`, `-spatial.tif`, `-attribute.csv.gz`, `-boundary.csv.gz` in
+  the project's `wtw` folder). Needs an AOI (`aoi_shp`).
+- `"sparse"`: sparse matrix inputs for scripted WTW workflows (prioritizr or
+  wheretowork's solver run from a script), for an AOI or for all of Canada.
+  The layers, names, values, goals and metadata are the same as the standard
+  format's for the same AOI; only how they are stored differs. Step 03 writes
+  one sparse matrix per layer group to `rij/` instead of TIFs, and step 05
+  writes the final inputs to the project's `wtw` folder:
+
+  | File | Contents |
+  |---|---|
+  | `species/<group>.rds`, `<type>_<folder>.rds` | one sparse matrix (`dgCMatrix`, layers x planning units) per layer group |
+  | `layers.csv` | one row per layer: its matrix `file` and `row`, `name`, `type`, `theme`, `goal` and statistics; `unique(file)` lists the matrices. Display fields (names, legends, colours) stay in `wtw/metadata/wtw-metadata.csv`, joined on `metadata_file` |
+  | `boundary.rds` | boundary matrix, metres |
+  | `planning_units.tif`, `pu_cells.rds` | planning-unit ids, and their `_1km/idx.tif` cell numbers |
+  | `dropped_layers.csv` | layers with no values, left out |
+
+  For national inputs, set `aoi_shp = ""` (or leave it out): step 02 is
+  skipped, and every cell of NAT_DATA's `_1km/idx.tif` with data is a planning
+  unit. The standard format can't be built nationally, so it stops without an
+  AOI.
+
+```toml
+[local]
+output_format = "sparse"
+aoi_shp = ""
+```
+
+A national run takes a few minutes and needs about 20 GB of RAM (the largest
+species file, `ncc_sdm`, sets the peak). The format is described in
+constechr's `docs/design/02_sparse-wtw-inputs.md`.
+
+#### Changing goals
+Goals come from the `Goal` column of `wtw/metadata/wtw-metadata.csv`, which
+step 04 writes: the species goal from `WTW_NAT_SPECIES_METADATA.xlsx` for
+species layers, `0.2` for habitat layers, and blank for other layers. In
+either format, to change them, edit `Goal` (a number between 0 and 1, or
+blank) and re-run only the `# 05` chunk of `__pipeline__.R`. Re-running step
+04 rewrites `wtw-metadata.csv`, so your edits are lost.
+
+- Standard: the goals are the initial goals in `-configs.yaml`, and users can
+  change them in the app.
+- Sparse: the goals are only in the `goal` column of `wtw/layers.csv`
+  (themes; blank for other layers), and nothing applies them. The script
+  using the sparse inputs must read them and set its targets, e.g. as
+  relative targets in prioritizr. Other app settings in `-configs.yaml`
+  (goal limits, weight factors, whether includes are mandatory) are not in
+  the sparse inputs; the script sets them. A `Goal` that is not a number
+  stops step 05.
+
 #### Data Dependencies
 - NAT_DATA bundle (S:\CONS_TECH\PRZ\DATA\NAT_DATA\__VERSIONS__) 
 - Conversion-ready regional vector/raster layers
@@ -44,7 +98,7 @@ time. From the repo root, run:
 testthat::test_dir("tests/testthat")
 ```
 
-They need constechr 0.4.1 or later, and `openxlsx` for the `04_metadata.R` tests (skipped
+They need constechr 0.6.0 or later, and `openxlsx` for the `04_metadata.R` and sparse format tests (skipped
 without it).
 
 #### ArcGIS toolbox Python environment
