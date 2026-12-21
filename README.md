@@ -19,9 +19,8 @@ Recommended IDE for running and editing R scripts.
 Required for building and installing R packages from source. It is recommended to install Rtools directly on the C: drive.
 - **constechr**:  
 NCC's shared ConsTech R package ([NCC-CNC/constechr](https://github.com/NCC-CNC/constechr)),
-used for the planning unit grid and national data extraction. `00_setup.R` installs it from
-GitHub on the first run, or when the installed version is older than the pipeline needs, so
-that run needs internet access to github.com.
+used for the planning unit grid and national data extraction. It is installed from GitHub
+with the other R packages; see [R packages (renv)](#r-packages-renv).
 - **ArcGIS Pro 3.x**:   
 Used for displaying layers and running custom ArcGIS script tools. The toolbox is
 tested with Pro 3.7.1. It needs a Python environment with exactextract installed;
@@ -30,6 +29,25 @@ see [ArcGIS toolbox Python environment](#arcgis-toolbox-python-environment).
 For version control and managing code repositories.
 - **Personal GitHub account**:   
 Needed to clone and sync IT managed GitHub repos locally.
+
+#### R packages (renv)
+The R packages the pipeline uses, including constechr, are pinned in `renv.lock`.
+Opening the repo in RStudio, or starting R in the repo folder, activates
+[renv](https://rstudio.github.io/renv/), which keeps the packages in a library
+for this project instead of your own. Once after cloning, and again whenever a
+pull changes `renv.lock`, run:
+
+```r
+renv::restore()
+```
+
+The first restore downloads every package, takes several minutes, and needs
+internet access to CRAN and github.com. `00_setup.R` still installs any package
+that is missing, into the project library.
+
+To change a package version, install it with `renv::install()` and run
+`renv::snapshot()`, then commit `renv.lock`. Keep the constechr tag in
+`DESCRIPTION` and `00_setup.R` in step with the lockfile.
 
 #### Output formats
 `setup.toml` `[local]` `output_format` chooses what the pipeline builds:
@@ -91,15 +109,31 @@ blank) and re-run only the `# 05` chunk of `__pipeline__.R`. Re-running step
 - Area of Interest (AOI) shapefile polygon (several features are dissolved into one area)
 
 #### Tests
-The pipeline steps have tests in `tests/testthat`, which build small synthetic data at run
-time. From the repo root, run:
+The R pipeline has tests in `tests/testthat`, which build small synthetic data at run
+time. After `renv::restore()`, from the repo root, run:
 
 ```r
 testthat::test_dir("tests/testthat")
 ```
 
-They need constechr 0.6.0 or later, and `openxlsx` for the `04_metadata.R` and sparse format tests (skipped
-without it).
+or, from a terminal, `Rscript tests/testthat.R`. GitHub Actions runs them on Windows
+with the packages in `renv.lock` for every push to `main` or `dev` and every pull
+request (`.github/workflows/R-tests.yaml`).
+
+The toolbox's Python tools have tests in `wtw-utils/tests`. They need arcpy, so they
+are not run by GitHub Actions; run them by hand before changing the toolbox. From
+**ArcGIS > Python Command Prompt**, with an environment that has exactextract (see
+[ArcGIS toolbox Python environment](#arcgis-toolbox-python-environment)) active,
+from the repo root:
+
+```
+python -m pytest wtw-utils/tests
+```
+
+They take a minute or two, as each tool run starts arcpy. Without exactextract, the
+raster extraction tests are skipped. Tests marked `XFAIL` are known bugs; they
+report `XPASS(strict)` and fail once the bug is fixed, so remove their
+`xfail` mark then.
 
 #### ArcGIS toolbox Python environment
 The toolbox uses only Python and arcpy; R is not required. `01b Extract Raster to
