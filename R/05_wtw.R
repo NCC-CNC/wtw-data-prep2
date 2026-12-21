@@ -199,8 +199,26 @@ build_wtw_project <- function(
   raster_data <- do.call(c, raster_data)
 
   ## Drop layers that have only zero or NA values, and their matching metadata rows
-  nonzero_idx <- which(terra::global(raster_data, "sum", na.rm = TRUE)$sum != 0)
-  dropped <- metadata$File[-nonzero_idx]
+  layer_sums <- terra::global(raster_data, "sum", na.rm = TRUE)$sum
+  nonzero_idx <- which(!is.na(layer_sums) & layer_sums != 0)
+  dropped <- metadata$File[setdiff(seq_len(nrow(metadata)), nonzero_idx)]
+
+  ## Stop if nothing, or no theme, is left: a WTW project needs a theme
+  if (length(nonzero_idx) == 0) {
+    stop(
+      "All ", nrow(metadata), " layer(s) have only zero/NA values in the ",
+      "AOI, so there is no WTW project to build.",
+      call. = FALSE
+    )
+  }
+  if (!any(metadata$Type[nonzero_idx] == "theme")) {
+    stop(
+      "No theme layer has values in the AOI, and a WTW project needs at ",
+      "least one. Theme layers with all zero/NA values:\n",
+      paste0("  - ", metadata$File[metadata$Type == "theme"], collapse = "\n"),
+      call. = FALSE
+    )
+  }
   if (length(dropped) > 0) {
     warning(
       "Dropping ", length(dropped), " layer(s) with all zero/NA values in the AOI:\n",
