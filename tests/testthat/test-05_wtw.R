@@ -373,6 +373,121 @@ test_that("check 4: a manual legend that doesn't match the raster stops", {
   )
 })
 
+# --- alignment ---------------------------------------------------------------
+
+test_that("a tif not on the planning-unit grid is aligned to it", {
+  project_dir <- copy_dir(PROJECT_05, "project")
+  # the national carbon layer, on the 10 x 10 template grid, not the trimmed
+  # 2 x 3 planning-unit grid
+  file.copy(
+    file.path(NATDATA_05, "weights", "carbon", "Carbon_fixture_t.tif"),
+    file.path(
+      project_dir, "tifs", "weights", "carbon", "W_NAT_Carbon_fixture_t.tif"
+    ),
+    overwrite = TRUE
+  )
+
+  expect_output(run_wtw(project_dir), "W_NAT_Carbon_fixture_t: can not stack")
+
+  # same values as when it was extracted onto the planning units
+  expect_equal(
+    data.table::fread(wtw_path(project_dir, "fixture-attribute.csv.gz")),
+    data.table::fread(wtw_path(PROJECT_05_RUN, "fixture-attribute.csv.gz"))
+  )
+})
+
+# --- optional layer types ----------------------------------------------------
+
+test_that("a project with only themes has no weights, includes or excludes", {
+  project_dir <- copy_dir(PROJECT_05, "project")
+  unlink(file.path(project_dir, "tifs", c("weights", "includes", "excludes")),
+         recursive = TRUE)
+  edit_metadata(project_dir, function(m) m[m$Type == "theme", ])
+
+  run_wtw(project_dir)
+
+  config <- yaml::read_yaml(wtw_path(project_dir, "fixture-configs.yaml"))
+  expect_false(any(c("weights", "includes", "excludes") %in% names(config)))
+  expect_identical(config$themes, CONFIG_05$themes)
+  attribute <- data.table::fread(
+    wtw_path(project_dir, "fixture-attribute.csv.gz")
+  )
+  expect_identical(
+    names(attribute),
+    c(
+      "T_NAT_HABITAT_Forest_fixture_ha", "T_NAT_ECCC_CH_SPA",
+      "T_NAT_ECCC_CH_SPB", "T_NAT_ECCC_CH_SPC", "_index"
+    )
+  )
+})
+
+test_that("a weight with a manual legend gets its colours and labels", {
+  project_dir <- copy_dir(PROJECT_05, "project")
+  file.copy(
+    file.path(project_dir, "tifs", "excludes", "E_NAT_Urban_fixture.tif"),
+    file.path(project_dir, "tifs", "weights", "W_NAT_Binary.tif")
+  )
+  edit_metadata(project_dir, function(m) {
+    row <- m[m$Type == "weight", ]
+    row$File <- "W_NAT_Binary.tif"
+    row$Name <- "Binary"
+    row$Legend <- "manual"
+    row$Values <- "0, 1"
+    row$Color <- "#00000000, #000000"
+    row$Labels <- "no, yes"
+    rbind(m, row)
+  })
+
+  run_wtw(project_dir)
+
+  config <- yaml::read_yaml(wtw_path(project_dir, "fixture-configs.yaml"))
+  expect_length(config$weights, 2)
+  expect_identical(config$weights[[1]], CONFIG_05$weights[[1]])
+  expect_identical(config$weights[[2]]$name, "Binary")
+  expect_identical(
+    config$weights[[2]]$variable$legend,
+    list(type = "manual", colors = c("#00000000", "#000000"),
+         labels = c("no", "yes"))
+  )
+})
+
+# --- names -------------------------------------------------------------------
+
+test_that("a '.' in a theme's file name becomes '_' in its index", {
+  project_dir <- copy_dir(PROJECT_05, "project")
+  dir <- file.path(project_dir, "tifs", "themes", "species", "eccc_ch")
+  file.rename(
+    file.path(dir, "T_NAT_ECCC_CH_SPA.tif"),
+    file.path(dir, "T_NAT_ECCC_CH_SP.A.tif")
+  )
+  edit_metadata(project_dir, function(m) {
+    m$File[m$File == "T_NAT_ECCC_CH_SPA.tif"] <- "T_NAT_ECCC_CH_SP.A.tif"
+    m
+  })
+
+  run_wtw(project_dir)
+
+  config <- yaml::read_yaml(wtw_path(project_dir, "fixture-configs.yaml"))
+  expect_identical(
+    config$themes[[2]]$feature[[1]]$variable$index, "T_NAT_ECCC_CH_SP_A"
+  )
+  attribute <- data.table::fread(
+    wtw_path(project_dir, "fixture-attribute.csv.gz")
+  )
+  expect_true("T_NAT_ECCC_CH_SP_A" %in% names(attribute))
+  expect_false("T_NAT_ECCC_CH_SP.A" %in% names(attribute))
+})
+
+# --- sparse format -----------------------------------------------------------
+
+test_that("build_wtw_sparse() stops before step 03 has written rij/", {
+  expect_error(
+    build_wtw_sparse(new_temp_dir("p"), "wtw/metadata/wtw-metadata.csv"),
+    "run step 03 with output_format = \"sparse\" first",
+    fixed = TRUE
+  )
+})
+
 # --- weight provenance (#22) -------------------------------------------------
 
 test_that("weights get their own provenance", {

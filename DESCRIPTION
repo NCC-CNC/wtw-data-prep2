@@ -36,6 +36,8 @@ Remotes:
 Encoding: UTF-8
 LazyData: true
 RoxygenNote: 7.3.2
-Suggests: 
+Suggests:
+    openxlsx (>= 4.2.5),
+    remotes (>= 2.5.0),
     testthat (>= 3.0.0)
 Config/testthat/edition: 3

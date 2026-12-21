@@ -47,6 +47,34 @@ test_that("the catalogue is read in full despite its BOM and ' file_name'", {
   expect_identical(meta$active, c(TRUE, TRUE, TRUE, TRUE, TRUE, FALSE))
 })
 
+# --- layer statistics --------------------------------------------------------
+
+test_that("tif_layer_stats() counts distinct values and the max, zeros in", {
+  stats <- tif_layer_stats(file.path(PROJECT_04, "tifs"))
+
+  expect_identical(
+    stats$file, basename(names(expected_tifs()))
+  )
+  expect_identical(stats$subdir, dirname(names(expected_tifs())))
+  expected <- lapply(expected_tifs(), function(x) stats::na.omit(x$values))
+  expect_identical(
+    stats$n_values, unname(vapply(expected, function(v) {
+      as.numeric(length(unique(v)))
+    }, numeric(1)))
+  )
+  expect_equal(stats$max, unname(vapply(expected, max, numeric(1))))
+})
+
+test_that("create_wtw_metadata(output_format = \"sparse\") needs step 03's rij/", {
+  expect_error(
+    create_wtw_metadata(
+      new_temp_dir("p"), NATDATA_04, output_format = "sparse"
+    ),
+    "run step 03 with output_format = \"sparse\" first",
+    fixed = TRUE
+  )
+})
+
 # --- categorical rasters (#23) -----------------------------------------------
 
 test_that("a categorical raster gets its own legend values", {
