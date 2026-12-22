@@ -14,7 +14,7 @@ def conversion_props(vector, unit):
     return ["SHAPE@LENGTH", 1]
   elif geometry_type == "Polyline" and unit == "km":
     return ["SHAPE@LENGTH", 1000]
-  elif geometry_type == "Point" or geometry_type == "MultiPoint" and unit == "count":
+  elif geometry_type == "Point" and unit == "count":
     return ["SHAPE@XY", 1]
   else:
     raise ValueError(f"Error: unsupported, {geometry_type} / {unit}")
