@@ -1,0 +1,4 @@
+*
+!Dockerfile
+!renv.lock
+!R/

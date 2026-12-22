@@ -25,6 +25,10 @@
 #'   step 02 is skipped and every cell of NAT_DATA's `_1km/idx.tif` with data
 #'   is a planning unit.
 #'
+#' The project settings file is `setup.toml` in the working directory, or the
+#' path given as the first command-line argument, for example
+#' `Rscript R/__pipeline__.R configs/national.toml`.
+#'
 #' @note Ensure that your `setup.toml` `[local]` and `[wtw]` paths are correctly
 #' set, and that the WTW project directory is initialized with your `aoi.shp`
 #' copied over.
@@ -43,7 +47,12 @@ start_time <- Sys.time()
 # 00 Set up
 source("R/00_setup.R")
 print("00 Setup ...")
-configs <- setup()
+# Project settings file: the first command-line argument, or setup.toml
+# (always the latter when sourced, for example in RStudio)
+args <- commandArgs(trailingOnly = TRUE)
+settings <- if (length(args) > 0) args[[1]] else "setup.toml"
+print(paste0("Project settings: ", settings))
+configs <- setup(settings = settings)
 terra::gdalCache(size = 8000) # Set GDAL cache size to 8GB
 prep_paths <- configs$paths
 wtw <- configs$wtw

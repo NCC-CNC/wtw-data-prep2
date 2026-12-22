@@ -103,6 +103,119 @@ blank) and re-run only the `# 05` chunk of `__pipeline__.R`. Re-running step
   the sparse inputs; the script sets them. A `Goal` that is not a number
   stops step 05.
 
+#### Project settings
+The project settings file is `setup.toml`, or another file with the same
+`[local]` and `[wtw]` tables. The pipeline reads `setup.toml` in the repo
+root. To use another project settings file, for example one per project,
+give its path when running the pipeline from a terminal in the repo root:
+
+```
+Rscript R/__pipeline__.R configs/national.toml
+```
+
+A relative path is from the repo root. Sourcing `__pipeline__.R` in R always
+uses `setup.toml`.
+
+#### Docker
+The image `naturecons/wtw-data-prep` runs the whole pipeline
+(`__pipeline__.R`) with R 4.4.1 and the `renv.lock` packages, against a
+mounted project settings file. Each release from v2.0.0 is on Docker Hub,
+tagged with its version and `latest`:
+
+```
+docker pull naturecons/wtw-data-prep:2.0.0
+```
+
+To build it yourself from the `Dockerfile`, from the repo root, for example
+in bash:
+
+```
+GITHUB_PAT=$(gh auth token) \
+  docker build --secret id=GITHUB_PAT,env=GITHUB_PAT -t naturecons/wtw-data-prep .
+```
+
+or in PowerShell:
+
+```powershell
+$env:GITHUB_PAT = gh auth token
+docker build --secret id=GITHUB_PAT,env=GITHUB_PAT -t naturecons/wtw-data-prep .
+```
+
+The GitHub token is passed as a build secret, so it is not stored in the
+image. renv uses it to download constechr from GitHub, which can fail
+without one. It needs no scopes. The token is optional; without it, the
+build still runs, unauthenticated:
+
+```
+docker build -t naturecons/wtw-data-prep .
+```
+
+renv's package cache is kept between builds as a Docker build cache, so a
+rebuild after a failed download reuses the packages that already
+downloaded or built. `docker builder prune` clears it.
+
+To run it, mount the project settings file, the project folder and
+NAT_DATA. Paths in the project settings file are paths inside the
+container:
+
+```toml
+[local]
+project_dir = "/project"
+natdata_dir = "/natdata"
+```
+
+The image reads `/app/setup.toml`, for example in PowerShell:
+
+```powershell
+docker run --rm `
+  -v C:\path\to\setup.toml:/app/setup.toml:ro `
+  -v C:\path\to\project:/project `
+  -v C:\path\to\NAT_DATA:/natdata `
+  naturecons/wtw-data-prep
+```
+
+or in bash:
+
+```
+docker run --rm \
+  -v /path/to/setup.toml:/app/setup.toml:ro \
+  -v /path/to/project:/project \
+  -v /path/to/NAT_DATA:/natdata \
+  naturecons/wtw-data-prep
+```
+
+or the project settings file given after the image name, here
+`C:\path\to\configs\national.toml`, in PowerShell:
+
+```powershell
+docker run --rm `
+  -v C:\path\to\configs:/config:ro `
+  -v C:\path\to\project:/project `
+  -v C:\path\to\NAT_DATA:/natdata `
+  naturecons/wtw-data-prep /config/national.toml
+```
+
+or in bash:
+
+```
+docker run --rm \
+  -v /path/to/configs:/config:ro \
+  -v /path/to/project:/project \
+  -v /path/to/NAT_DATA:/natdata \
+  naturecons/wtw-data-prep /config/national.toml
+```
+
+In PowerShell, the backtick (`` ` ``) at the end of a line continues the
+command; in bash, the backslash does. To write the command on one line,
+leave them out.
+
+Docker's memory limit must allow the run: a national sparse run needs about
+20 GB (see [Output formats](#output-formats)). With Docker Desktop on
+Windows, the limit is that of WSL 2, set in `.wslconfig`. The image runs
+every step, so to re-run only step 05 after
+[changing goals](#changing-goals), run the `# 05` chunk of `__pipeline__.R`
+in R instead.
+
 #### Data Dependencies
 - NAT_DATA bundle (S:\CONS_TECH\PRZ\DATA\NAT_DATA\__VERSIONS__) 
 - Conversion-ready regional vector/raster layers
