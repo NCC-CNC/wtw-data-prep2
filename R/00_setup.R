@@ -15,6 +15,9 @@
 #'   national with `aoi_shp` empty or missing (every cell of NAT_DATA's
 #'   `_1km/idx.tif` with data is a planning unit).
 #'
+#' @param settings Character. Path to the project settings file, relative to
+#'   the working directory or absolute. Defaults to `"setup.toml"`.
+#'
 #' @return A list with two elements.
 #' "paths" capture directories specified in the setup.toml under "local",
 #' with `output_format` set to `"standard"` and `aoi_shp` to `""` where
@@ -23,7 +26,7 @@
 #' 
 #' -----------------------------------------------------------------------------
 
-setup <- function() {
+setup <- function(settings = "setup.toml") {
   
   required_pkgs <- c(
     "assertthat",
@@ -71,9 +74,11 @@ setup <- function() {
     remotes::install_github("NCC-CNC/constechr@v0.6.0", upgrade = "never")
   }
 
-  # Read-in toml and return configs
-  toml <- "setup.toml"
-  configs <- RcppTOML::parseTOML(toml)
+  # Read-in the project settings file and return configs
+  if (!file.exists(settings)) {
+    stop("Project settings file not found: ", settings, call. = FALSE)
+  }
+  configs <- RcppTOML::parseTOML(settings)
   paths <- check_output_format(configs$local)
 
   return(
