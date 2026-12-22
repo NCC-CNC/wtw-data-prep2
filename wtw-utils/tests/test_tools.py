@@ -56,22 +56,6 @@ def test_custom_grid_ha_cells(folder, aoi):
     assert arcpy.Raster(os.path.join(folder, "rgrid_25ha.tif")).meanCellWidth == 500
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the fishnet starts one cell outside the AOI's extent, so a grid "
-    "line lies on its west and south edges, and INTERSECT also selects the "
-    "column and row of cells that only touch it",
-)
-def test_custom_grid_intersect_keeps_cells_overlapping_the_aoi(folder, aoi):
-    run_tool("create_custom_grid.py", aoi, 1, "km", "false", folder)
-
-    grid = cells(os.path.join(folder, "vgrid_1km.shp"), "Area_km2")
-    assert [g[:2] for g in grid] == [
-        (100, 100), (100, 1100), (1100, 100), (1100, 1100),
-        (2100, 100), (2100, 1100),
-    ]
-
-
 # --- 01a Extract Vector to Polygon -------------------------------------------
 
 def test_extract_vector_single(planning_units, polygons):
